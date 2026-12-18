@@ -186,7 +186,7 @@ class ImageProjectHandoffTests(unittest.TestCase):
         self.assertIn('sourceCategory,character:state.name||"Personaje"', self.avatar)
         self.assertIn('layer.sourceCategory=sourceCategory;layer.category=category;', self.avatar)
 
-    def test_internet_mode_uses_colored_states_and_blocks_unavailable_online_features(self) -> None:
+    def test_offline_mode_is_default_and_never_probes_external_services(self) -> None:
         for feature in (
             'id="internetModeToggle"',
             'id="internetModeLabel"',
@@ -195,23 +195,27 @@ class ImageProjectHandoffTests(unittest.TestCase):
             '.internet-toggle[data-state=off]',
             '.internet-toggle[data-state=unavailable]',
             'function syncInternetUI()',
-            'async function checkInternetConnection()',
+            'function refreshNetworkAvailability()',
             'function setInternetMode(enabled)',
+            'let internetModeEnabled=false;',
             'navigator.onLine',
             'isLoopbackHost=host=>',
-            'localStorage.setItem(INTERNET_MODE_KEY',
-            'https://api.github.com/repos/rikosama473-sketch/image',
             'internet-blocked',
             'data-requires-internet="true" id="aiRun"',
             'data-requires-internet="true" id="anatomyGenerate"',
             'data-requires-internet="true" id="anatomyPose"',
-            'Los enlaces y acciones online quedan inactivos',
+            'Modo offline predeterminado.',
+            'No se consultan servidores externos',
         ):
             with self.subTest(feature=feature):
                 self.assertIn(feature, self.avatar)
         self.assertIn('document.addEventListener("click",event=>', self.avatar)
         self.assertIn("internetModeEnabled", self.avatar)
-        self.assertIn("las capas y la exportación siguen siendo locales", self.avatar)
+        self.assertNotIn("async function checkInternetConnection()", self.avatar)
+        self.assertNotIn("https://api.github.com/repos/rikosama473-sketch/image", self.avatar)
+        self.assertNotIn("localStorage.setItem(INTERNET_MODE_KEY", self.avatar)
+        self.assertIn("la biblioteca y la edición local no dependen de Internet", self.avatar)
+
 
 
 if __name__ == "__main__":
