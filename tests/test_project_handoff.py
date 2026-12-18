@@ -214,7 +214,7 @@ class ImageProjectHandoffTests(unittest.TestCase):
         self.assertNotIn("async function checkInternetConnection()", self.avatar)
         self.assertNotIn("https://api.github.com/repos/rikosama473-sketch/image", self.avatar)
         self.assertNotIn("localStorage.setItem(INTERNET_MODE_KEY", self.avatar)
-        self.assertIn("la biblioteca y la edición local no dependen de Internet", self.avatar)
+        self.assertIn("La biblioteca y la edición local no dependen de Internet", self.avatar)
 
 
 
