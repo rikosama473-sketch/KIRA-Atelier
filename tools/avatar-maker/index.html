@@ -39,13 +39,14 @@
 .library-hero strong,.anatomy-hero strong{display:block;font-size:14px;color:#ffd1e5;margin-bottom:4px}
 .library-hero p,.anatomy-hero p{margin:0;color:#c2cde0;font-size:10px}
 .library-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.library-card{min-width:0;background:#10223b;border:1px solid #304765;border-radius:7px;padding:4px;text-align:left;overflow:hidden}
+.library-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.library-summary>div{background:#10223b;border:1px solid #304765;border-radius:7px;padding:8px 4px;text-align:center}.library-summary b{display:block;font-size:15px;color:#ffd1e5}.library-summary small{display:block;font-size:8px;color:#b9c9df;line-height:1.3}.library-controls{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:7px}.library-controls .search,.library-controls .select{width:100%;max-width:none;min-width:0}.library-card{min-width:0;background:#10223b;border:1px solid #304765;border-radius:7px;padding:4px;text-align:left;overflow:hidden}
 .library-card:hover{border-color:#ff8cbd}
 .library-card img{width:100%;height:114px;display:block;object-fit:contain;object-position:center;background:#0a192d;border-radius:4px}
 .library-card b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px;margin:5px 1px 2px}
 .library-card small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:8px;color:#b5c5dc}
 .library-status{display:inline-block;border-radius:4px;background:#4a391f;border:1px solid #7c6237;color:#f4dca8;padding:2px 4px;font-size:7px;font-weight:800;margin:3px 0}
 .library-status.reviewed{background:#164239;border-color:#327866;color:#b8f3dd}
+.library-card-actions{display:flex;gap:4px;margin-top:5px}.library-card-actions .btn{flex:1;min-width:0;padding:5px 2px;font-size:8px;white-space:nowrap}
 .library-actions{display:flex;justify-content:space-between;gap:7px;align-items:center;flex-wrap:wrap}
 .anatomy-step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:9px;border:1px solid #2e4563;background:#0e2038;border-radius:8px;padding:10px}
 .anatomy-num{display:grid;place-items:center;width:27px;height:27px;border-radius:7px;background:#f13e8b;font-weight:900;font-size:12px}
@@ -53,8 +54,8 @@
 .anatomy-step p{font-size:9px;line-height:1.5;color:#b8c8dd;margin:0}
 .anatomy-tip{border:1px solid #665431;background:#2c261a;border-radius:7px;padding:9px;color:#ead7aa;font-size:9px;line-height:1.55}
 .anatomy-tip b{color:#ffe6aa}
-@media(max-width:1120px){.library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.library-card img{height:105px}}
-@media(max-width:520px){.library-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.library-card img{height:95px}}
+@media(max-width:1120px){.library-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.library-card img{height:105px}.library-controls{grid-template-columns:1fr 1fr}.library-controls .search{grid-column:1/-1}}
+@media(max-width:520px){.library-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.library-summary{grid-template-columns:repeat(3,minmax(0,1fr))}.library-controls{grid-template-columns:1fr}.library-controls .search{grid-column:auto}.library-card img{height:95px}}
 
 .ai-intro{border:1px solid #594263;background:linear-gradient(145deg,#21192f,#10233d);border-radius:10px;padding:13px;line-height:1.55}
 .ai-intro strong{display:block;font-size:15px;color:#ffd0e4;margin-bottom:5px}
@@ -121,7 +122,7 @@
  <div class="internet-panel">
   <button id="internetModeToggle" class="internet-toggle" type="button" data-state="unavailable" aria-pressed="true" aria-describedby="internetModeStatus" title="Activa o desactiva las funciones que dependen de Internet">
    <span class="internet-symbol" aria-hidden="true">◎</span>
-   <span class="internet-copy"><b>MODO INTERNET</b><small id="internetModeLabel">Comprobando conexión…</small></span>
+   <span class="internet-copy"><b>MODO OFFLINE</b><small id="internetModeLabel">Modo local predeterminado</small></span>
    <span class="internet-led" aria-hidden="true"></span>
   </button>
   <p id="internetModeStatus" class="internet-status" role="status" aria-live="polite">El editor y las capas locales funcionan aunque Internet no esté disponible.</p>
@@ -148,41 +149,33 @@
 "use strict";
 (function(){
 const $=id=>document.getElementById(id),W=768,H=1280;
-const INTERNET_MODE_KEY="image-internet-mode-v1";
-let internetModeEnabled=true;
-try{const savedInternetMode=localStorage.getItem(INTERNET_MODE_KEY);if(savedInternetMode==="on"||savedInternetMode==="off")internetModeEnabled=savedInternetMode==="on";}catch(_){}
-let internetStatus=navigator.onLine?"unknown":"offline";let internetProbeSequence=0;
+let internetModeEnabled=false;
+let internetStatus=navigator.onLine?"online":"offline";
 function isExternalHttpLink(element){if(!element||!element.getAttribute)return false;const href=element.getAttribute("href");if(!href)return false;try{const target=new URL(href,window.location.href);const isLoopbackHost=host=>host==="localhost"||host==="127.0.0.1"||host==="[::1]"||host.endsWith(".localhost");return (target.protocol==="https:"||target.protocol==="http:")&&target.origin!==window.location.origin&&!isLoopbackHost(target.hostname);}catch(_){return false;}}
-function internetModeUsable(){return internetModeEnabled&&navigator.onLine&&internetStatus==="online";}
+function internetModeUsable(){return internetModeEnabled&&navigator.onLine;}
 function syncInternetUI(){
- const button=$("internetModeToggle"),label=$("internetModeLabel"),help=$("internetModeStatus");
- const unavailable=!navigator.onLine||(internetModeEnabled&&internetStatus!=="online");const visualState=unavailable?"unavailable":internetModeEnabled?"on":"off";
- if(button){button.dataset.state=visualState;button.setAttribute("aria-pressed",String(internetModeEnabled));button.title=visualState==="on"?"Modo Internet activo: se habilitan las funciones externas.":"Modo Internet desactivado o no disponible; las funciones locales siguen habilitadas.";}
- const labelText=visualState==="on"?"ACTIVO · CONECTADO":visualState==="off"?"DESACTIVADO":!navigator.onLine?"SIN CONEXIÓN":internetStatus==="checking"?"COMPROBANDO…":"INTERNET NO VERIFICADO";
- const helpText=visualState==="on"?"Servicios externos habilitados. El editor, las capas y la exportación siguen siendo locales.":visualState==="off"?"Modo Internet apagado por vos. Los enlaces y acciones online quedan inactivos; el trabajo local continúa.":!navigator.onLine?"Sin conexión de red: las funciones online se muestran en gris. El editor y la biblioteca local siguen disponibles.":"No se pudo verificar Internet. Las funciones online quedan en gris hasta recuperar la conexión.";
- // Updating textContent unconditionally replaces child text nodes. Since a MutationObserver
- // watches new controls, that would trigger itself forever and freeze initial page load.
+ const button=$("internetModeToggle"),label=$("internetModeLabel"),help=$("internetModeStatus"),modeTitle=button?.querySelector(".internet-copy b");
+ const unavailable=!navigator.onLine;const visualState=unavailable?"unavailable":internetModeEnabled?"on":"off";
+ if(modeTitle)modeTitle.textContent=internetModeEnabled?"MODO INTERNET":"MODO OFFLINE";
+ if(button){button.dataset.state=visualState;button.setAttribute("aria-pressed",String(internetModeEnabled));button.title=visualState==="on"?"Permitir enlaces y servicios externos de forma manual.":"Modo offline: sin consultas a servicios externos.";}
+ const labelText=visualState==="on"?"ACTIVO · RED DISPONIBLE":visualState==="off"?"MODO LOCAL · DESACTIVADO":"SIN CONEXIÓN";
+ const helpText=visualState==="on"?"Los enlaces externos solo se habilitan tras activar este modo. La biblioteca y la edición local no dependen de Internet.":visualState==="off"?"Modo offline predeterminado. No se consultan servidores externos; el banco local, las capas y la exportación siguen disponibles.":"Sin conexión de red: los 787 PNG del repositorio y las funciones locales siguen disponibles.";
  if(label&&label.textContent!==labelText)label.textContent=labelText;
  if(help&&help.textContent!==helpText)help.textContent=helpText;
  document.querySelectorAll("a[href],button[data-requires-internet]").forEach(control=>{
   if(control.tagName==="A"&&isExternalHttpLink(control))control.dataset.requiresInternet="true";
-  if(control.dataset.requiresInternet!=="true")return;if(!("internetOriginalTitle" in control.dataset))control.dataset.internetOriginalTitle=control.getAttribute("title")||"";const locked=!internetModeUsable();control.classList.toggle("internet-blocked",locked);control.setAttribute("aria-disabled",String(locked));
-  if(locked)control.title=!internetModeEnabled?"Activa Modo Internet para usar este servicio.":"Servicio online no disponible: la conexión no está verificada.";else if(control.dataset.internetOriginalTitle)control.title=control.dataset.internetOriginalTitle;else control.removeAttribute("title");
+  if(control.dataset.requiresInternet!=="true")return;
+  if(!("internetOriginalTitle" in control.dataset))control.dataset.internetOriginalTitle=control.getAttribute("title")||"";
+  const locked=!internetModeUsable();control.classList.toggle("internet-blocked",locked);control.setAttribute("aria-disabled",String(locked));
+  if(locked)control.title="Modo offline activo: servicio externo bloqueado.";
+  else if(control.dataset.internetOriginalTitle)control.title=control.dataset.internetOriginalTitle;else control.removeAttribute("title");
  });
 }
-async function checkInternetConnection(){
- const sequence=++internetProbeSequence;
- if(!internetModeEnabled){internetStatus=navigator.onLine?"unknown":"offline";syncInternetUI();return;}
- if(!navigator.onLine){internetStatus="offline";syncInternetUI();return;}
- internetStatus="checking";syncInternetUI();const controller=new AbortController();const timeout=window.setTimeout(()=>controller.abort(),4500);
- try{await fetch("https://api.github.com/repos/rikosama473-sketch/image",{method:"GET",cache:"no-store",headers:{"Accept":"application/vnd.github+json"},signal:controller.signal});if(sequence===internetProbeSequence)internetStatus="online";}
- catch(_){if(sequence===internetProbeSequence)internetStatus="offline";}
- finally{window.clearTimeout(timeout);if(sequence===internetProbeSequence)syncInternetUI();}
-}
-function setInternetMode(enabled){internetModeEnabled=Boolean(enabled);try{localStorage.setItem(INTERNET_MODE_KEY,internetModeEnabled?"on":"off");}catch(_){}if(!internetModeEnabled){internetStatus=navigator.onLine?"unknown":"offline";syncInternetUI();toast("Modo Internet desactivado. El editor, la biblioteca local y la exportación siguen disponibles.");return;}internetStatus="checking";syncInternetUI();toast("Modo Internet activado. Comprobando disponibilidad de servicios externos…");checkInternetConnection();}
+function refreshNetworkAvailability(){internetStatus=navigator.onLine?"online":"offline";syncInternetUI();}
+function setInternetMode(enabled){internetModeEnabled=Boolean(enabled);refreshNetworkAvailability();toast(internetModeEnabled?"Modo Internet habilitado manualmente. No se realiza una comprobación externa automática.":"Modo offline activado. No se consultan servidores externos.");}
 document.addEventListener("click",event=>{const target=event.target instanceof Element?event.target.closest("a[href],button[data-requires-internet]"):null;if(!target)return;const required=target.dataset.requiresInternet==="true"||(target.tagName==="A"&&isExternalHttpLink(target));if(required&&!internetModeUsable()){event.preventDefault();event.stopImmediatePropagation();toast(!internetModeEnabled?"Modo Internet está apagado. Encendelo para usar este servicio.":"Internet no está disponible o no se pudo verificar; esta función permanece desactivada.");}},true);
-window.addEventListener("online",()=>{if(internetModeEnabled)checkInternetConnection();else{internetStatus="unknown";syncInternetUI();}});
-window.addEventListener("offline",()=>{internetProbeSequence++;internetStatus="offline";syncInternetUI();});
+window.addEventListener("online",refreshNetworkAvailability);
+window.addEventListener("offline",refreshNetworkAvailability);
 const internetControlObserver=new MutationObserver(()=>syncInternetUI());internetControlObserver.observe(document.body,{childList:true,subtree:true});
 const cats=[
 {id:"starter",label:"Prueba inicial",icon:"▶",pills:["Imágenes internas"]},
@@ -429,46 +422,72 @@ async function startLocalAnimeCutout(){
   const message=String(e&&e.message||e);status("Recorte local no completado: "+message,true);toast("No se aplicó ningún cambio: "+message.slice(0,160));
  }finally{aiBusy=false;if(button)button.disabled=false;}
 }
+function assetUsageGroup(a){
+ if(a&&a.usage_group)return a.usage_group;
+ if(a&&a.kind==="anatomy_guide")return "anatomy_reference";
+ if(a&&a.kind==="generated_full_illustration")return "generated_candidate";
+ if(a&&a.kind==="full_illustration")return "source_illustration";
+ return "unclassified";
+}
 function libraryWorkspace(root){
  root.innerHTML=
-  '<div class="library-hero"><strong>▦ Biblioteca local de ilustraciones</strong><p>Catálogo de imágenes rasterizadas presentes en el repositorio. Buscá por nombre o ruta y cargá una imagen como retrato base. La procedencia y los permisos se muestran por separado: un archivo local no implica licencia confirmada.</p></div>'+
-  '<div class="filterrow"><input id="librarySearch" class="search" placeholder="Buscar nombre, archivo o procedencia…" aria-label="Buscar en biblioteca"><select id="libraryReview" class="select"><option value="all">Todas</option><option value="origin">Procedencia pendiente</option><option value="license">Licencia revisada</option><option value="training">Permiso de entrenamiento</option></select></div>'+
-  '<div class="library-actions"><span id="libraryCount" class="tiny">Cargando biblioteca…</span><button id="libraryReload" class="btn">Actualizar catálogo</button></div>'+
+  '<div class="library-hero"><strong>▦ Biblioteca offline · 787 archivos locales</strong><p>Los PNG se cargan desde el repositorio local. Se clasifican por su función real: ilustraciones completas, guías anatómicas y variaciones generadas. No se inventan recortes de pelo, ojos o ropa a partir de una ilustración completa.</p></div>'+
+  '<div id="librarySummary" class="library-summary">Clasificando los archivos locales…</div>'+
+  '<div class="library-controls"><input id="librarySearch" class="search" placeholder="Buscar nombre, archivo, etiqueta o procedencia…" aria-label="Buscar en biblioteca"><select id="libraryKind" class="select" aria-label="Clase de recurso"><option value="all">Todos los grupos</option><option value="source_illustration">Ilustraciones originales</option><option value="anatomy_reference">Guías anatómicas</option><option value="generated_candidate">Variantes generadas</option><option value="duplicates">Registros duplicados</option></select><select id="libraryReview" class="select" aria-label="Estado de revisión"><option value="all">Todos los estados</option><option value="visual">Revisión visual pendiente</option><option value="license">Licencia revisada</option><option value="training">Entrenamiento permitido</option></select></div>'+
+  '<div class="library-actions"><span id="libraryCount" class="tiny">Cargando biblioteca local…</span><button id="libraryReload" class="btn">Recargar índice local</button></div>'+
   '<div id="libraryGrid" class="library-grid"></div><div class="library-actions"><span id="libraryPage" class="tiny"></span><button id="libraryMore" class="btn primary">Cargar más imágenes</button></div>'+
-  '<div class="anatomy-tip"><b>Importante:</b> la biblioteca registra archivos del repositorio, pero las pistas de nombres no certifican a qué anime pertenecen ni sus derechos. No se usa nada como capa independiente ni como material de entrenamiento sin una revisión propia.</div>';
- const grid=$("libraryGrid");
+  '<div class="anatomy-tip"><b>Uso seguro:</b> las 759 ilustraciones originales y las 20 variantes generadas son retratos completos; las 8 guías anatómicas son referencias. Ninguna de las 787 imágenes es una pieza semántica independiente lista para superponer. Usá «Separar manualmente» para delimitar una pieza y guardarla en tu biblioteca local. Los 787 permisos de licencia y entrenamiento siguen sin verificar.</div>';
+ const grid=$("libraryGrid"),search=$("librarySearch"),kind=$("libraryKind"),review=$("libraryReview");
  let allAssets=[],filtered=[],page=1;
- const search=$("librarySearch"),review=$("libraryReview");
+ const pageSize=48;
  const renderCards=()=>{
-  const q=search.value.trim().toLocaleLowerCase("es");
-  const mode=review.value;
+  const q=search.value.trim().toLocaleLowerCase("es"),group=kind.value,mode=review.value;
   filtered=allAssets.filter(a=>{
-   const text=[a.label,a.path,a.origin_hint,(a.tags||[]).join(" ")].join(" ").toLocaleLowerCase("es");
+   const text=[a.label,a.path,a.origin_hint,(a.tags||[]).join(" "),a.pack,a.character_id].join(" ").toLocaleLowerCase("es");
    if(q&&!text.includes(q))return false;
-   if(mode==="origin"&&String(a.origin_hint||"").toLowerCase().includes("unknown")===false&&!String(a.origin_hint||"").toLowerCase().includes("not individually verified")&&!String(a.visual_review||"").includes("unreviewed"))return false;
+   const usage=assetUsageGroup(a);
+   if(group==="duplicates"&&!a.duplicate_group)return false;
+   if(group!=="all"&&group!=="duplicates"&&usage!==group)return false;
+   if(mode==="visual"&&!["unreviewed","needs_visual_identity_review"].includes(String(a.visual_review||"")))return false;
    if(mode==="license"&&!["reviewed","approved","verified"].includes(String(a.license_review||"").toLowerCase()))return false;
    if(mode==="training"&&!["allowed","approved","yes"].includes(String(a.training_permission||"").toLowerCase()))return false;
-   if(state.pill==="Procedencia pendiente"&&!(String(a.origin_hint||"").toLowerCase().includes("unknown")||String(a.visual_review||"").includes("unreviewed")||String(a.origin_hint||"").toLowerCase().includes("not individually verified")))return false;
-   if(state.pill==="Licencia revisada"&&!["reviewed","approved","verified"].includes(String(a.license_review||"").toLowerCase()))return false;
    return true;
   });
-  const shown=filtered.slice(0,page*libraryPageSize);
+  const shown=filtered.slice(0,page*pageSize);
   grid.innerHTML=shown.map(a=>{
-   const reviewed=["reviewed","approved","verified"].includes(String(a.license_review||"").toLowerCase());
-   const badge=reviewed?'<span class="library-status reviewed">LICENCIA REVISADA</span>':'<span class="library-status">DERECHOS PENDIENTES</span>';
-   return '<button type="button" class="library-card" data-library-asset="'+safe(a.id)+'"><img loading="lazy" alt="" src="'+safe(url(a.src))+'"><b>'+safe(a.label)+'</b><small>'+safe(a.path)+'</small>'+badge+'<small>'+safe(a.origin_hint||"Origen sin identificar")+'</small></button>';
+   const usage=assetUsageGroup(a);
+   const typeLabel=usage==="anatomy_reference"?"Guía anatómica":usage==="generated_candidate"?"Variación generada · retrato completo":usage==="source_illustration"?"Ilustración completa":"Recurso sin clasificar";
+   const reviewLabel=a.visual_review==="needs_visual_identity_review"?"IDENTIDAD PENDIENTE":a.visual_review==="reviewed"?"REVISIÓN VISUAL":"VISUAL SIN REVISAR";
+   const rightsLabel=["reviewed","approved","verified"].includes(String(a.license_review||"").toLowerCase())?"LICENCIA REVISADA":"DERECHOS SIN REVISAR";
+   const dupeLabel=a.duplicate_group?'<small>Duplicado exacto · '+safe(a.duplicate_role||a.duplicate_group)+'</small>':"";
+   const mainAction=usage==="anatomy_reference"?"Abrir referencia":"Usar como retrato";
+   return '<article class="library-card"><img loading="lazy" alt="'+safe(a.label)+'" src="'+safe(url(a.src))+'"><b>'+safe(a.label)+'</b><small>'+safe(typeLabel)+'</small><small>'+safe(a.path)+'</small><span class="library-status">'+safe(reviewLabel)+'</span><span class="library-status">'+safe(rightsLabel)+'</span>'+dupeLabel+'<div class="library-card-actions"><button type="button" class="btn" data-library-base="'+safe(a.id)+'">'+mainAction+'</button><button type="button" class="btn primary" data-library-extract="'+safe(a.id)+'">Separar manualmente</button></div></article>';
   }).join("");
-  $("libraryCount").textContent=filtered.length.toLocaleString("es-AR")+" imágenes coinciden · "+Math.min(shown.length,filtered.length).toLocaleString("es-AR")+" visibles";
-  $("libraryPage").textContent="Mostrando "+shown.length+" de "+filtered.length;
+  $("libraryCount").textContent=filtered.length.toLocaleString("es-AR")+" recursos · "+shown.length.toLocaleString("es-AR")+" visibles de "+allAssets.length.toLocaleString("es-AR")+" locales";
+  $("libraryPage").textContent="Página "+page+" · "+shown.length+" de "+filtered.length;
   $("libraryMore").classList.toggle("hidden",shown.length>=filtered.length);
-  grid.querySelectorAll("[data-library-asset]").forEach(b=>b.onclick=()=>useLibraryAsset(b.dataset.libraryAsset));
+  grid.querySelectorAll("[data-library-base]").forEach(b=>b.onclick=()=>useLibraryAsset(b.dataset.libraryBase,"library"));
+  grid.querySelectorAll("[data-library-extract]").forEach(b=>b.onclick=()=>openLibraryAssetForExtraction(b.dataset.libraryExtract));
  };
  const load=async()=>{
-  grid.innerHTML='<div class="plain">Leyendo el catálogo local…</div>';
-  try{const data=await loadImageLibrary();allAssets=data.assets;renderCards();}
-  catch(e){grid.innerHTML='<div class="plain">No se pudo cargar la biblioteca. Abrí el programa con start-avatar-maker.bat para que las imágenes locales puedan leerse.</div>';$("libraryCount").textContent=String(e.message||e);}
+  grid.innerHTML='<div class="plain">Leyendo únicamente el índice del repositorio local…</div>';
+  try{
+   const data=await loadImageLibrary();
+   if(data.assets.some(a=>/^https?:/i.test(String(a.src||""))||/^https?:/i.test(String(a.path||""))))throw Error("El índice contiene una ruta externa; se bloqueó para mantener la biblioteca offline.");
+   allAssets=data.assets;
+   const counts={source_illustration:0,anatomy_reference:0,generated_candidate:0};
+   for(const asset of allAssets){const group=assetUsageGroup(asset);if(Object.hasOwn(counts,group))counts[group]++;}
+   $("librarySummary").innerHTML='<div><b>'+allAssets.length+'</b><small>PNG locales</small></div><div><b>'+counts.source_illustration+'</b><small>Ilustraciones completas</small></div><div><b>'+counts.anatomy_reference+'</b><small>Guías anatómicas</small></div><div><b>'+counts.generated_candidate+'</b><small>Variantes generadas</small></div><div><b>'+allAssets.filter(a=>a.duplicate_group).length+'</b><small>Registros duplicados</small></div>';
+   kind.querySelector('[value="all"]').textContent="Todos · "+allAssets.length;
+   kind.querySelector('[value="source_illustration"]').textContent="Ilustraciones · "+counts.source_illustration;
+   kind.querySelector('[value="anatomy_reference"]').textContent="Guías · "+counts.anatomy_reference;
+   kind.querySelector('[value="generated_candidate"]').textContent="Generadas · "+counts.generated_candidate;
+   kind.querySelector('[value="duplicates"]').textContent="Duplicados · "+allAssets.filter(a=>a.duplicate_group).length;
+   renderCards();
+  }catch(e){grid.innerHTML='<div class="plain">No se pudo cargar el índice local: '+safe(e.message||e)+'</div>';$("libraryCount").textContent=String(e.message||e);}
  };
  search.oninput=()=>{page=1;if(allAssets.length)renderCards();};
+ kind.onchange=()=>{page=1;if(allAssets.length)renderCards();};
  review.onchange=()=>{page=1;if(allAssets.length)renderCards();};
  $("libraryMore").onclick=()=>{page++;renderCards();};
  $("libraryReload").onclick=()=>{imageLibraryCache=null;imageLibraryPromise=null;load();};
@@ -986,7 +1005,7 @@ const visualParams=new URLSearchParams(window.location.search);
 const visualPrompt=visualParams.get("visualPrompt");
 if(visualPrompt){aiSettings.prompt=visualPrompt.slice(0,3000);const requestedBackground=visualParams.get("visualBackground");if(["auto","opaque","transparent"].includes(requestedBackground))aiSettings.background=requestedBackground;const visualName=visualParams.get("visualName");if(visualName)aiNextResultMeta={kind:"ai_result",name:"Variante visual · "+visualName.slice(0,100)};state.category="ai";state.pill="Todos";}
 $("internetModeToggle").addEventListener("click",()=>setInternetMode(!internetModeEnabled));
-all();syncInternetUI();if(internetModeEnabled)checkInternetConnection();
+all();syncInternetUI();
 })();
 </script>
 </body>
