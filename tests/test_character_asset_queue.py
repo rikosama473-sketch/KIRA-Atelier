@@ -155,7 +155,8 @@ class CharacterAssetQueueTests(unittest.TestCase):
             self.mark_complete(root, "anatomy-sheet-4")
             self.mark_complete(root, "anatomy-guide-1")
             manifest_path = next(
-                (root / "generated" / "character-assets" / "pibara").rglob("manifest.json")
+                path for path in (root / "generated" / "character-assets" / "pibara").rglob("manifest.json")
+                if json.loads(path.read_text(encoding="utf-8"))["pack"] == "anatomy-guide-1"
             )
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             manifest["pack_status"] = "partial"
