@@ -93,12 +93,16 @@ try {
   const context = await browser.newContext({ acceptDownloads: true });
   const page = await context.newPage();
   page.on("pageerror", (error) => pageErrors.push(error.message));
-  await page.route("https://api.github.com/**", (route) => route.fulfill({
-    status: 200,
-    contentType: "application/json",
-    headers: { "Access-Control-Allow-Origin": "*" },
-    body: JSON.stringify({ ok: true })
-  }));
+  let githubRequests = 0;
+  await page.route("https://api.github.com/**", (route) => {
+    githubRequests += 1;
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "Access-Control-Allow-Origin": "*" },
+      body: JSON.stringify({ ok: true })
+    });
+  });
 
   await page.goto(baseUrl + "/tools/avatar-maker/index.html", { waitUntil: "domcontentloaded" });
   await page.waitForSelector("#nav [data-cat]");
@@ -190,12 +194,39 @@ try {
   const compositeHeader = await readFile(compositePath);
   assert.deepEqual([...compositeHeader.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
 
-  // The Internet toggle is a functional state switch, not only color decoration.
+  // The 787-entry image bank must be filterable by real asset role and usable from local paths.
+  await page.locator('#nav [data-cat="library"]').click();
+  await page.waitForFunction(() => /787 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
+  assert.match(await page.locator("#librarySummary").innerText(), /759/);
+  assert.match(await page.locator("#librarySummary").innerText(), /8/);
+  assert.match(await page.locator("#librarySummary").innerText(), /20/);
+  await page.locator("#libraryKind").selectOption("source_illustration");
+  await page.waitForFunction(() => /759 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
+  await page.locator("#libraryKind").selectOption("anatomy_reference");
+  await page.waitForFunction(() => /8 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
+  await page.locator("#libraryKind").selectOption("generated_candidate");
+  await page.waitForFunction(() => /20 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
+  await page.locator("#libraryKind").selectOption("duplicates");
+  await page.waitForFunction(() => /2 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
+  assert.match(await page.locator("#libraryGrid").innerText(), /Duplicado exacto/);
+  await page.locator("#libraryKind").selectOption("all");
+  await page.locator("#libraryGrid [data-library-base]").first().click();
+  await page.waitForFunction(() => /Imagen cargada como retrato base/.test(document.querySelector("#toast")?.textContent || ""));
+  await page.locator('#nav [data-cat="library"]').click();
+  await page.waitForSelector("#libraryGrid [data-library-extract]");
+  await page.locator("#libraryGrid [data-library-extract]").first().click();
+  await page.waitForSelector("#anatomyPieceType");
+
+  // Offline mode is the default and startup/toggle transitions make no external probe.
   const internetToggle = page.locator("#internetModeToggle");
+  await page.waitForFunction(() => document.querySelector("#internetModeToggle")?.dataset.state === "off");
+  assert.equal(await internetToggle.getAttribute("aria-pressed"), "false");
+  assert.equal(githubRequests, 0, "The editor must not ping GitHub during startup.");
+  await internetToggle.click();
   await page.waitForFunction(() => document.querySelector("#internetModeToggle")?.dataset.state === "on");
   await internetToggle.click();
   await page.waitForFunction(() => document.querySelector("#internetModeToggle")?.dataset.state === "off");
-  assert.equal(await internetToggle.getAttribute("aria-pressed"), "false");
+  assert.equal(githubRequests, 0, "Changing network mode must not make a connectivity request.");
 
   // The hair workbench must compose real repository parts, keep variants distinct, and export a valid project/PNG.
   const hairstylePage = await context.newPage();
