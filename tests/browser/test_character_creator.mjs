@@ -94,6 +94,15 @@ try {
   const page = await context.newPage();
   page.on("pageerror", (error) => pageErrors.push(error.message));
   let githubRequests = 0;
+  const externalRequests = [];
+  const localOrigin = new URL(baseUrl).origin;
+  page.on("request", request => {
+    try {
+      const target = new URL(request.url());
+      const isLoopback = target.hostname === "localhost" || target.hostname === "127.0.0.1" || target.hostname === "[::1]" || target.hostname.endsWith(".localhost");
+      if ((target.protocol === "http:" || target.protocol === "https:") && target.origin !== localOrigin && !isLoopback) externalRequests.push(request.url());
+    } catch {}
+  });
   await page.route("https://api.github.com/**", (route) => {
     githubRequests += 1;
     return route.fulfill({
@@ -399,6 +408,7 @@ try {
   assert.match(await generatorPage.locator("#diagnostics-summary").innerText(), /REQUISITOS BÁSICOS DETECTADOS|REVISAR ANTES DE GENERAR/);
   assert.match(await generatorPage.locator(".diagnostics-note").innerText(), /No genera imágenes/);
   assert.deepEqual(pageErrors, [], "Unexpected browser runtime errors: " + pageErrors.join("; "));
+  assert.deepEqual(externalRequests, [], "Offline editor made external HTTP requests: " + externalRequests.join(", "));
   console.log("PASS: Chromium E2E — constructor, reusable pieces, manual editor handoff, hairstyle variants and export, visual-reference annotations/recipes/export, Internet guard, local model discovery/preflight, zero JS errors.");
   await context.close();
 } catch (error) {
