@@ -93,6 +93,8 @@ try {
   const context = await browser.newContext({ acceptDownloads: true });
   const page = await context.newPage();
   page.on("pageerror", (error) => pageErrors.push(error.message));
+  page.on("console", message => { if(message.type()==="error")pageErrors.push("console: "+message.text()); });
+  page.on("requestfailed", request => pageErrors.push("request failed: "+request.url()+" · "+(request.failure()?.errorText||"unknown")));
   let githubRequests = 0;
   const externalRequests = [];
   const localOrigin = new URL(baseUrl).origin;
@@ -414,6 +416,14 @@ try {
 } catch (error) {
   console.error("FAIL: IMAGE Character Creator browser E2E");
   console.error(error && error.stack ? error.stack : String(error));
+  console.error("Browser diagnostics:", JSON.stringify(await page?.evaluate(() => ({
+    readyState:document.readyState,
+    url:location.href,
+    navExists:!!document.querySelector("#nav"),
+    navHTML:document.querySelector("#nav")?.innerHTML?.slice(0,800),
+    bodyText:document.body?.innerText?.slice(0,1200)
+  })).catch(e=>({diagnosticError:String(e)})), null, 2));
+  console.error("Browser page errors:", pageErrors.join(" | "));
   if (serverOutput) console.error("Server output:\n" + serverOutput);
   process.exitCode = 1;
 } finally {
