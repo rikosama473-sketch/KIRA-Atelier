@@ -219,7 +219,16 @@ let aiNextResultMeta=null,aiResultMeta={kind:"ai_result",name:"Edición IA"};
 let imageLibraryCache=null,imageLibraryPromise=null,libraryPageSize=48;
 const cache=new Map();
 const url=path=>new URL(path,document.baseURI).href;
-function img(path){if(cache.has(path))return cache.get(path);const p=new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error(path));if(/^https?:/i.test(url(path))&&!String(path).startsWith('data:'))i.crossOrigin='anonymous';i.src=url(path);});cache.set(path,p);return p;}
+function img(path){
+ if(cache.has(path))return cache.get(path);
+ const imageUrl=url(path);
+ let target;try{target=new URL(imageUrl,window.location.href);}catch(_){return Promise.reject(Error("Ruta de imagen no válida."));}
+ const loopback=host=>host==="localhost"||host==="127.0.0.1"||host==="[::1]"||host.endsWith(".localhost");
+ const externalHttp=(target.protocol==="http:"||target.protocol==="https:")&&target.origin!==window.location.origin&&!loopback(target.hostname);
+ if(externalHttp&&!internetModeUsable())return Promise.reject(Error("Modo offline: se bloqueó la descarga de una imagen externa."));
+ const p=new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(Error(path));if(externalHttp)i.crossOrigin="anonymous";i.src=imageUrl;});
+ cache.set(path,p);return p;
+}
 function activeLook(){return looks.find(x=>x.id===state.look)||looks[2];}
 function safe(x){return String(x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function toast(m){$("toast").textContent=m;$("toast").classList.remove("hidden");clearTimeout(to);to=setTimeout(()=>$("toast").classList.add("hidden"),2600);}
