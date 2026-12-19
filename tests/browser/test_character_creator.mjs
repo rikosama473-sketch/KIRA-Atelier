@@ -172,7 +172,7 @@ try {
   const partsBundle = JSON.parse(await readFile(partsBackupPath, "utf8"));
   assert.equal(partsBundle.schema, "kira-local-parts-bundle-v1");
   assert.equal(partsBundle.parts.length, 1);
-  assert.match(partsBundle.parts[0].dataUrl, /^data:image\\/png;base64,/);
+  assert.ok(partsBundle.parts[0].dataUrl.startsWith("data:image/png;base64,"));
   assert.equal(partsBundle.parts[0].width, 768);
   assert.equal(partsBundle.parts[0].height, 1280);
   await page.locator("#localPartsImportFile").setInputFiles(partsBackupPath);
