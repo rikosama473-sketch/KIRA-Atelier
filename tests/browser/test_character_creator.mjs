@@ -46,6 +46,7 @@ let generatorOutput = "";
 generatorServer.stdout.on("data", (chunk) => { generatorOutput += chunk.toString(); });
 generatorServer.stderr.on("data", (chunk) => { generatorOutput += chunk.toString(); });
 let browser;
+let page;
 const pageErrors = [];
 
 async function waitForHttp(url) {
@@ -91,7 +92,7 @@ try {
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ acceptDownloads: true });
-  const page = await context.newPage();
+  page = await context.newPage();
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("console", message => { if(message.type()==="error")pageErrors.push("console: "+message.text()); });
   page.on("requestfailed", request => pageErrors.push("request failed: "+request.url()+" · "+(request.failure()?.errorText||"unknown")));
