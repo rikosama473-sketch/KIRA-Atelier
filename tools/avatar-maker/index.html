@@ -214,7 +214,7 @@ let state={look:"ponytail",category:"ai",pill:"Todos",background:"#e8e4e5",trans
 let pending=null,to=null,drag=null;
 let aiResult=null,aiResults=[],aiSelectedIndex=0,aiBusy=false,aiReferenceDataUrl="",aiReferenceName="";
 let aiSettings={prompt:"",model:"gpt-image-2.5-sunburst",quality:"medium",variants:1,background:"auto",direction:"preserve"};
-let aiMaskStrokes=[],aiMaskMode=false,aiMaskDrawing=null,aiBrushSize=64;
+let aiMaskStrokes=[],aiMaskMode=false,aiMaskDrawing=null,aiBrushSize=64,aiMaskEraseMode=false;
 let aiNextResultMeta=null,aiResultMeta={kind:"ai_result",name:"Edición IA"};
 let imageLibraryCache=null,imageLibraryPromise=null,libraryPageSize=48;
 const cache=new Map();
@@ -516,7 +516,7 @@ function anatomyWorkspace(root){
   '<div class="anatomy-hero"><strong>♙ Taller anatómico · '+safe(state.name)+'</strong><p>Usá tus propios diseños como referencia para obtener una guía de cuerpo completo. Después separá pelo, cara, torso, brazos, piernas o accesorios pintando cada región y exportándola como PNG transparente con el mismo lienzo y coordenadas.</p></div>'+
   '<div class="anatomy-step"><span class="anatomy-num">1</span><div><b>Generar y guardar dentro del repositorio</b><p>La tarea del repositorio toma la referencia confirmada de Pibara y genera una lámina de cuerpo entero. PNG, recorte transparente, manifiesto e índice de biblioteca quedan guardados en main. No necesita la clave de OpenAI; depende de la cuota del generador público. Las salidas siguen pendientes de revisión visual.</p><div class="actions" style="margin-top:8px"><a class="btn primary" href="https://github.com/rikosama473-sketch/KIRA-Atelier/actions/workflows/generate-character-assets-free.yml" target="_blank" rel="noopener">✦ Generar desde GitHub Actions →</a><button id="anatomyOpenLibrary" class="btn">Ver imágenes del repositorio</button></div><p style="margin-top:7px">En la acción: Personaje <b>Pibara</b>, referencia <code>from-PixAI-2034984086876227343-0.png</code> y fondo <b>transparent</b>. Elegí un paquete pendiente; según los manifiestos actuales, el próximo de la cola es <code>anatomy-back-1</code>.</p></div></div>'+
   '<div class="anatomy-step"><span class="anatomy-num">1b</span><div><b>Alternativa: generación directa desde el editor</b><p>Usa la API configurada localmente. No es necesaria si lanzás el generador del repositorio.</p><div class="actions" style="margin-top:8px"><button data-requires-internet="true" id="anatomyGenerate" class="btn">Generar guía con API local</button><button data-requires-internet="true" id="anatomyPose" class="btn">Crear maniquí con API local</button></div></div></div>'+
-  '<div class="anatomy-step"><span class="anatomy-num">2</span><div><b>Separar una región del dibujo</b><p>Activá el pincel y pintá el interior de la pieza que querés extraer. Usa trazos pequeños cerca del contorno y evita pintar el fondo. La pieza se crea como PNG transparente alineado al lienzo.</p><div class="actions" style="margin-top:8px"><button id="anatomyMaskToggle" class="btn">✎ Pintar pieza</button><button id="anatomyMaskClear" class="btn">Limpiar selección</button><button id="anatomyCut" class="btn primary">Crear capa separada</button></div><label class="ai-mask-brush" for="anatomyBrushSize">Tamaño del pincel<input id="anatomyBrushSize" type="range" min="8" max="150" step="2" value="'+aiBrushSize+'"><output id="anatomyBrushValue">'+aiBrushSize+' px</output></label><span id="anatomyMaskCount" class="tiny">0 trazos</span></div></div>'+
+  '<div class="anatomy-step"><span class="anatomy-num">2</span><div><b>Separar una región del dibujo</b><p>Pintá el interior de una pieza con el pincel rosa. Usá el borrador celeste para retirar zonas que se hayan pasado del contorno; deshacé el último trazo si fue un error. La salida se calcula solo desde el retrato base, nunca desde otras capas visibles.</p><label class="ai-label" for="anatomyPieceName" style="margin-top:8px">Nombre de la pieza</label><input id="anatomyPieceName" class="search" maxlength="90" placeholder="Ej.: flequillo frontal, ojo izquierdo…" value="Pieza separada"><div class="actions" style="margin-top:8px"><button id="anatomyMaskToggle" class="btn">✎ Pintar pieza</button><button id="anatomyMaskErase" class="btn" aria-pressed="false">⌫ Borrador</button><button id="anatomyMaskUndo" class="btn" disabled>↶ Deshacer trazo</button><button id="anatomyMaskClear" class="btn">Limpiar selección</button><button id="anatomyCut" class="btn primary">Crear capa separada</button></div><label class="ai-mask-brush" for="anatomyBrushSize">Tamaño del pincel<input id="anatomyBrushSize" type="range" min="8" max="150" step="2" value="'+aiBrushSize+'"><output id="anatomyBrushValue">'+aiBrushSize+' px</output></label><span id="anatomyMaskCount" class="tiny">0 trazos</span></div></div>'+
   '<div class="anatomy-step"><span class="anatomy-num">3</span><div><b>Exportar y reutilizar cada pieza</b><p>La capa mantiene las coordenadas del lienzo. Exportala como PNG o guardala en la biblioteca personal de este navegador para volver a agregarla a otros personajes sin buscar el archivo de nuevo.</p><label class="field" for="anatomyPieceType" style="margin-top:10px"><span>Clasificar la pieza que vas a guardar <b>(obligatorio)</b></span><select id="anatomyPieceType" class="select" style="width:100%;max-width:none" required><option value="" selected>Elegí qué pieza es…</option><option value="hair">Cabello / peinado</option><option value="eyes">Ojos / cejas</option><option value="face">Rostro / expresión</option><option value="body">Cuerpo / anatomía</option><option value="clothes">Ropa / uniforme</option><option value="accessories">Accesorios / joyas</option></select></label><div class="actions" style="margin-top:8px"><button id="anatomyExport" class="btn">↓ Exportar capa seleccionada</button><button id="anatomySavePiece" class="btn primary">Guardar capa en mi biblioteca</button><button id="anatomySaveProject" class="btn">Guardar proyecto JSON</button></div></div></div>'+
   '<section class="library-hero"><strong>▦ Mi biblioteca personal de piezas</strong><p>Se guarda en el almacenamiento local de este navegador mediante IndexedDB. Las imágenes no se suben a GitHub ni a una nube; podés volver a agregarlas a otra composición en esta PC.</p><div class="library-actions"><span id="localPartsCount" class="tiny">Leyendo biblioteca local…</span><button type="button" id="localPartsReload" class="btn">Actualizar</button></div><div id="localPartsGrid" class="assetgrid"></div></section>'+
   '<div class="anatomy-tip"><b>Clave para una extracción limpia:</b> para separar una pieza del arte original, ocultá primero las guías y las capas generadas que tapen el dibujo. La guía anatómica sirve para estudiar la pose y proporciones; no sustituye las capas dibujadas originales ni garantiza que la IA reconstruya partes ocultas.</div>'+
@@ -528,7 +528,9 @@ function anatomyWorkspace(root){
  $("anatomyGenerate").onclick=()=>requestAnatomyGuide("character");
  $("anatomyPose").onclick=()=>requestAnatomyGuide("mannequin");
  $("anatomyMaskToggle").onclick=()=>setAIMaskMode(!aiMaskMode);
- $("anatomyMaskClear").onclick=()=>{aiMaskStrokes=[];aiMaskDrawing=null;redrawMaskOverlay();refreshMaskUi();toast("Selección anatómica borrada.");};
+ $("anatomyMaskClear").onclick=()=>{aiMaskStrokes=[];aiMaskDrawing=null;aiMaskEraseMode=false;redrawMaskOverlay();refreshMaskUi();toast("Selección anatómica borrada.");};
+ $("anatomyMaskUndo").onclick=()=>{if(!aiMaskStrokes.length){toast("No hay trazos para deshacer.");return;}aiMaskStrokes.pop();redrawMaskOverlay();toast("Último trazo deshecho.");};
+ $("anatomyMaskErase").onclick=()=>{aiMaskEraseMode=!aiMaskEraseMode;if(!aiMaskMode)setAIMaskMode(true);refreshMaskUi();toast(aiMaskEraseMode?"Borrador activo: arrastrá sobre la selección que querés quitar.":"Pincel de selección activo.");};
  $("anatomyBrushSize").oninput=e=>{aiBrushSize=Number(e.target.value);$("anatomyBrushValue").value=aiBrushSize+" px";};
  $("anatomyCut").onclick=createCutoutLayer;
  $("anatomyExport").onclick=exportSelectedLayerPng;
@@ -611,6 +613,8 @@ async function saveSelectedLayerToLocalLibrary(){
    name:safeName,category,sourceCategory,character:state.name||"Personaje",
    mimeType:"image/png",width:W,height:H,blob,createdAt:new Date().toISOString(),
    sourceKind:layer.kind||"layer",sourceStatus:layer.status||"unreviewed",
+   sourceAssetId:layer.sourceAssetId||null,sourcePath:layer.sourcePath||null,sourceLicenseReview:layer.sourceLicenseReview||"not-reviewed",
+   selectionMethod:layer.selectionMethod||"imported_layer",maskStrokeCount:Number(layer.maskStrokeCount)||0,
    reviewStatus:"needs_visual_review"
   });
   layer.sourceCategory=sourceCategory;layer.category=category;
@@ -625,7 +629,7 @@ async function addLocalPartToCanvas(id){
   const part=(await readLocalParts()).find(item=>item.id===id);
   if(!part||!(part.blob instanceof Blob)){toast("No se encontró una pieza local válida.");return;}
   const dataUrl=await blobToDataUrl(part.blob);
-  const layer={id:"local-import-"+Date.now(),name:part.name||"Pieza local",dataUrl,src:"",kind:"local_library_part",category:part.category||"accessories",sourceCategory:part.sourceCategory||"anatomy",group:null,x:0,y:0,w:W,h:H,opacity:1,hue:0,visible:true,order:Math.max(-1,...state.layers.map(x=>Number.isFinite(x.order)?x.order:-1))+1,status:"local_saved_candidate",sourceKind:part.sourceKind,sourceStatus:part.sourceStatus};
+  const layer={id:"local-import-"+Date.now(),name:part.name||"Pieza local",dataUrl,src:"",kind:"local_library_part",category:part.category||"accessories",sourceCategory:part.sourceCategory||"anatomy",sourceAssetId:part.sourceAssetId||null,sourcePath:part.sourcePath||null,sourceLicenseReview:part.sourceLicenseReview||"not-reviewed",selectionMethod:part.selectionMethod||"imported_layer",maskStrokeCount:Number(part.maskStrokeCount)||0,group:null,x:0,y:0,w:W,h:H,opacity:1,hue:0,visible:true,order:Math.max(-1,...state.layers.map(x=>Number.isFinite(x.order)?x.order:-1))+1,status:"local_saved_candidate",sourceKind:part.sourceKind,sourceStatus:part.sourceStatus};
   state.layers.push(layer);cache.set(dataUrl,img(dataUrl));state.selected=layer.id;render();gallery();
   toast("Pieza agregada como capa independiente. Podés moverla, ocultarla o ajustar su opacidad.");
  }catch(error){toast("No se pudo agregar la pieza local: "+String(error&&error.message||error));}
@@ -665,10 +669,11 @@ async function renderLocalParts(){
 }
 function createCutoutMaskDataUrl(){
  const mask=document.createElement("canvas");mask.width=W;mask.height=H;
- const ctx=mask.getContext("2d",{alpha:true});ctx.clearRect(0,0,W,H);ctx.strokeStyle="#fff";ctx.fillStyle="#fff";ctx.lineCap="round";ctx.lineJoin="round";
+ const ctx=mask.getContext("2d",{alpha:true});ctx.clearRect(0,0,W,H);ctx.lineCap="round";ctx.lineJoin="round";
  for(const stroke of aiMaskStrokes){
   if(!stroke.points||!stroke.points.length)continue;
-  ctx.lineWidth=stroke.size;ctx.beginPath();ctx.moveTo(stroke.points[0].x,stroke.points[0].y);
+  const erasing=stroke.mode==="erase";
+  ctx.globalCompositeOperation=erasing?"destination-out":"source-over";ctx.strokeStyle="#fff";ctx.fillStyle="#fff";ctx.lineWidth=stroke.size;ctx.beginPath();ctx.moveTo(stroke.points[0].x,stroke.points[0].y);
   if(stroke.points.length===1){ctx.arc(stroke.points[0].x,stroke.points[0].y,stroke.size/2,0,Math.PI*2);ctx.fill();continue;}
   for(let i=1;i<stroke.points.length;i++)ctx.lineTo(stroke.points[i].x,stroke.points[i].y);
   ctx.stroke();
@@ -676,17 +681,25 @@ function createCutoutMaskDataUrl(){
  return mask;
 }
 async function createCutoutLayer(){
- if(!aiMaskStrokes.length){toast("Primero pintá la región que querés separar.");return;}
+ if(!aiMaskStrokes.some(stroke=>stroke.mode!=="erase")){toast("Pintá primero el interior de la pieza que querés extraer.");return;}
  try{
-  await drawCanvas();
+  const sourceData=await baseImageDataUrl();
+  const source=await img(sourceData);
   const mask=createCutoutMaskDataUrl();
   const out=document.createElement("canvas");out.width=W;out.height=H;
-  const ctx=out.getContext("2d",{alpha:true});ctx.drawImage($("canvas"),0,0);ctx.globalCompositeOperation="destination-in";ctx.drawImage(mask,0,0);
+  const ctx=out.getContext("2d",{alpha:true});ctx.clearRect(0,0,W,H);ctx.drawImage(source,0,0);ctx.globalCompositeOperation="destination-in";ctx.drawImage(mask,0,0);
+  const pixels=ctx.getImageData(0,0,W,H).data;let selectedPixels=0,transparentPixels=0;
+  for(let i=3;i<pixels.length;i+=4){if(pixels[i]>0)selectedPixels++;else transparentPixels++;}
+  if(selectedPixels<32)throw Error("La máscara final está vacía o es demasiado pequeña. Revisá los trazos y el borrador.");
+  if(transparentPixels<1)throw Error("La extracción no generó transparencia; no se creó ninguna capa.");
   const data=out.toDataURL("image/png");
   const count=state.layers.filter(l=>l.kind==="manual_mask_layer").length+1;
-  const layer={id:"piece-"+Date.now(),name:"Pieza separada "+count,category:"anatomy",group:null,dataUrl:data,src:"",kind:"manual_mask_layer",x:0,y:0,w:W,h:H,opacity:1,hue:0,visible:true,order:Math.max(-1,...state.layers.map(x=>Number.isFinite(x.order)?x.order:-1))+1,status:"manual_mask_selection"};
-  state.layers.push(layer);cache.set(data,img(data));state.selected=layer.id;aiMaskStrokes=[];aiMaskDrawing=null;setAIMaskMode(false);render();gallery();
-  toast("Pieza PNG transparente creada. Exportala individualmente para conservar sus coordenadas.");
+  const sourceLook=activeLook();
+  const defaultName="Pieza separada "+count;
+  const requestedName=String($("anatomyPieceName")?.value||"").trim().slice(0,90);
+  const layer={id:"piece-"+Date.now(),name:requestedName||defaultName,category:"anatomy",sourceCategory:"anatomy",sourceAssetId:sourceLook.id||null,sourcePath:sourceLook.libraryPath||null,sourceLicenseReview:sourceLook.sourceReview||sourceLook.license_review||"not-reviewed",selectionMethod:"manual_brush_mask",maskStrokeCount:aiMaskStrokes.length,selectedPixels,transparentPixels,group:null,dataUrl:data,src:"",kind:"manual_mask_layer",x:0,y:0,w:W,h:H,opacity:1,hue:0,visible:true,order:Math.max(-1,...state.layers.map(x=>Number.isFinite(x.order)?x.order:-1))+1,status:"needs_visual_review"};
+  state.layers.push(layer);cache.set(data,img(data));state.selected=layer.id;aiMaskStrokes=[];aiMaskDrawing=null;aiMaskEraseMode=false;setAIMaskMode(false);render();gallery();
+  toast("Pieza transparente creada desde la imagen base, sin incluir otras capas. Revisá el contorno antes de guardarla.");
  }catch(e){toast("No se pudo separar la pieza: "+String(e.message||e));}
 }
 async function exportSelectedLayerPng(){
@@ -717,7 +730,7 @@ function normalizeAIMaskStrokes(value){
   if(!stroke||!Array.isArray(stroke.points))return null;
   const points=stroke.points.slice(0,2000).filter(p=>p&&typeof p==="object").map(p=>({x:Math.max(0,Math.min(W,Number(p.x)||0)),y:Math.max(0,Math.min(H,Number(p.y)||0))}));
   if(!points.length)return null;
-  return {size:Math.max(4,Math.min(220,Number(stroke.size)||aiBrushSize)),points};
+  return {size:Math.max(4,Math.min(220,Number(stroke.size)||aiBrushSize)),mode:stroke.mode==="erase"?"erase":"paint",points};
  }).filter(Boolean);
 }
 function redrawMaskOverlay(){
@@ -725,9 +738,10 @@ function redrawMaskOverlay(){
  overlay.classList.toggle("visible",state.category==="ai"||state.category==="anatomy");
  overlay.classList.toggle("painting",aiMaskMode&&(state.category==="ai"||state.category==="anatomy"));
  const ctx=overlay.getContext("2d");ctx.clearRect(0,0,W,H);
- ctx.save();ctx.strokeStyle="rgba(250,62,139,.62)";ctx.fillStyle="rgba(250,62,139,.62)";ctx.lineCap="round";ctx.lineJoin="round";
+ ctx.save();ctx.lineCap="round";ctx.lineJoin="round";
  const visibleStrokes=aiMaskDrawing?aiMaskStrokes.concat([aiMaskDrawing]):aiMaskStrokes;
  for(const stroke of visibleStrokes){
+  ctx.strokeStyle=stroke.mode==="erase"?"rgba(69,210,230,.72)":"rgba(250,62,139,.62)";ctx.fillStyle=stroke.mode==="erase"?"rgba(69,210,230,.72)":"rgba(250,62,139,.62)";
   if(!stroke.points||!stroke.points.length)continue;
   ctx.lineWidth=stroke.size;ctx.beginPath();ctx.moveTo(stroke.points[0].x,stroke.points[0].y);
   if(stroke.points.length===1){ctx.arc(stroke.points[0].x,stroke.points[0].y,stroke.size/2,0,Math.PI*2);ctx.fill();continue;}
@@ -737,17 +751,20 @@ function redrawMaskOverlay(){
  ctx.restore();refreshMaskUi();
 }
 function refreshMaskUi(){
- const label=aiMaskStrokes.length+" trazo"+(aiMaskStrokes.length===1?"":"s");
+ const painted=aiMaskStrokes.filter(s=>s.mode!=="erase").length,erased=aiMaskStrokes.length-painted;
+ const label=painted+" pintados · "+erased+" borrados";
  const count=$("aiMaskCount");if(count)count.textContent=label;
  const anatomyCount=$("anatomyMaskCount");if(anatomyCount)anatomyCount.textContent=label;
  const button=$("aiMaskToggle");if(button){button.textContent=aiMaskMode?"✓ Terminar pincel":"✎ Pintar zona";button.classList.toggle("primary",aiMaskMode);}
- const anatomyButton=$("anatomyMaskToggle");if(anatomyButton){anatomyButton.textContent=aiMaskMode?"✓ Terminar pincel":"✎ Pintar pieza";anatomyButton.classList.toggle("primary",aiMaskMode);}
- const anatomyMode=$("anatomyMaskMode");if(anatomyMode)anatomyMode.textContent=aiMaskMode?"Pincel activo":"Pincel apagado";
+ const anatomyButton=$("anatomyMaskToggle");if(anatomyButton){anatomyButton.textContent=aiMaskMode?(aiMaskEraseMode?"✓ Terminar borrador":"✓ Terminar pincel"):"✎ Pintar pieza";anatomyButton.classList.toggle("primary",aiMaskMode);}
+ const anatomyMode=$("anatomyMaskMode");if(anatomyMode)anatomyMode.textContent=!aiMaskMode?"Pincel apagado":aiMaskEraseMode?"Borrador activo":"Pincel activo";
+ const eraseButton=$("anatomyMaskErase");if(eraseButton){eraseButton.textContent=aiMaskEraseMode?"✓ Borrador activo":"⌫ Borrador";eraseButton.classList.toggle("primary",aiMaskEraseMode);eraseButton.setAttribute("aria-pressed",String(aiMaskEraseMode));}
+ const undoButton=$("anatomyMaskUndo");if(undoButton)undoButton.disabled=aiMaskStrokes.length===0;
  const overlay=$("maskOverlay");if(overlay){overlay.classList.toggle("visible",state.category==="ai"||state.category==="anatomy");overlay.classList.toggle("painting",aiMaskMode&&(state.category==="ai"||state.category==="anatomy"));}
 }
 function setAIMaskMode(enabled){
  aiMaskMode=!!enabled&&(state.category==="ai"||state.category==="anatomy");
- if(!aiMaskMode)aiMaskDrawing=null;
+ if(!aiMaskMode){aiMaskDrawing=null;aiMaskEraseMode=false;}
  refreshMaskUi();
  if(aiMaskMode)status("Pincel de máscara activo: pintá la zona del lienzo que querés editar.",false);
 }
@@ -761,7 +778,7 @@ function createAIMaskDataUrl(){
  ctx.globalCompositeOperation="destination-out";ctx.lineCap="round";ctx.lineJoin="round";
  for(const stroke of aiMaskStrokes){
   if(!stroke.points||!stroke.points.length)continue;
-  ctx.lineWidth=stroke.size;ctx.beginPath();ctx.moveTo(stroke.points[0].x,stroke.points[0].y);
+  ctx.globalCompositeOperation=stroke.mode==="erase"?"source-over":"destination-out";ctx.fillStyle="#fff";ctx.strokeStyle="#fff";ctx.lineWidth=stroke.size;ctx.beginPath();ctx.moveTo(stroke.points[0].x,stroke.points[0].y);
   if(stroke.points.length===1){ctx.arc(stroke.points[0].x,stroke.points[0].y,stroke.size/2,0,Math.PI*2);ctx.fill();continue;}
   for(let i=1;i<stroke.points.length;i++)ctx.lineTo(stroke.points[i].x,stroke.points[i].y);
   ctx.stroke();
@@ -771,7 +788,7 @@ function createAIMaskDataUrl(){
 $("maskOverlay").onpointerdown=e=>{
  if(!aiMaskMode||!(state.category==="ai"||state.category==="anatomy"))return;
  e.preventDefault();$("maskOverlay").setPointerCapture(e.pointerId);
- aiMaskDrawing={size:aiBrushSize,points:[maskPoint(e)]};redrawMaskOverlay();
+ aiMaskDrawing={size:aiBrushSize,mode:aiMaskEraseMode?"erase":"paint",points:[maskPoint(e)]};redrawMaskOverlay();
 };
 $("maskOverlay").onpointermove=e=>{
  if(!aiMaskDrawing||!aiMaskMode)return;
