@@ -2,14 +2,16 @@
 
 ## Estado actual de la biblioteca offline — 19 de diciembre de 2026
 
-El banco integrado contiene **787 archivos PNG locales** clasificados en el índice:
+El índice principal contiene **787 archivos PNG locales**:
 
 - **759 ilustraciones completas**: sirven como retratos base; no son capas semánticas.
 - **8 guías anatómicas**: material de referencia, no piezas listas para superponer.
 - **20 variaciones generadas**: también son retratos completos candidatos.
 - **1 pareja de registros con bytes idénticos**: se conserva y se identifica, no se borra.
 
-Las rutas de los 787 archivos se comprobaron dentro del repositorio. La biblioteca se pagina en grupos de 48, permite buscar y filtrar por clase y estado, y abre cada archivo desde una ruta local. El editor arranca en modo offline. Mientras ese modo está activo, el cargador común bloquea imágenes HTTP externas y los enlaces/servicios externos no se ejecutan. El servidor local de KIRA sigue siendo necesario para abrir los archivos; no se necesita Internet para navegar por el índice, componer, exportar o administrar la biblioteca personal.
+Además, el repositorio ya contenía **9 recortes semánticos candidatos** (5 de cabello, 2 de cabeza/rostro, 1 de cuerpo y 1 de ropa). La biblioteca ahora los registra en una colección separada: no se suman al contador de 787 y no se confunden con las ilustraciones completas. Cada uno se vincula al origen `local-0032` y a su manifiesto de segmentación.
+
+Las rutas de los 787 archivos y los 9 recortes adicionales se comprobaron dentro del repositorio. La biblioteca se pagina en grupos de 48, permite buscar y filtrar por clase y estado, y abre cada archivo desde una ruta local. El editor arranca en modo offline. Mientras ese modo está activo, el cargador común bloquea imágenes HTTP externas y los enlaces/servicios externos no se ejecutan. El servidor local de KIRA sigue siendo necesario para abrir los archivos; no se necesita Internet para navegar por el índice, componer, exportar o administrar la biblioteca personal.
 
 ### Separación manual de piezas
 
