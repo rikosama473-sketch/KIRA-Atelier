@@ -518,7 +518,7 @@ function anatomyWorkspace(root){
   '<div class="anatomy-step"><span class="anatomy-num">1b</span><div><b>Alternativa: generación directa desde el editor</b><p>Usa la API configurada localmente. No es necesaria si lanzás el generador del repositorio.</p><div class="actions" style="margin-top:8px"><button data-requires-internet="true" id="anatomyGenerate" class="btn">Generar guía con API local</button><button data-requires-internet="true" id="anatomyPose" class="btn">Crear maniquí con API local</button></div></div></div>'+
   '<div class="anatomy-step"><span class="anatomy-num">2</span><div><b>Separar una región del dibujo</b><p>Pintá el interior de una pieza con el pincel rosa. Usá el borrador celeste para retirar zonas que se hayan pasado del contorno; deshacé el último trazo si fue un error. La salida se calcula solo desde el retrato base, nunca desde otras capas visibles.</p><label class="ai-label" for="anatomyPieceName" style="margin-top:8px">Nombre de la pieza</label><input id="anatomyPieceName" class="search" maxlength="90" placeholder="Ej.: flequillo frontal, ojo izquierdo…" value="Pieza separada"><div class="actions" style="margin-top:8px"><button id="anatomyMaskToggle" class="btn">✎ Pintar pieza</button><button id="anatomyMaskErase" class="btn" aria-pressed="false">⌫ Borrador</button><button id="anatomyMaskUndo" class="btn" disabled>↶ Deshacer trazo</button><button id="anatomyMaskClear" class="btn">Limpiar selección</button><button id="anatomyCut" class="btn primary">Crear capa separada</button></div><label class="ai-mask-brush" for="anatomyBrushSize">Tamaño del pincel<input id="anatomyBrushSize" type="range" min="8" max="150" step="2" value="'+aiBrushSize+'"><output id="anatomyBrushValue">'+aiBrushSize+' px</output></label><span id="anatomyMaskCount" class="tiny">0 trazos</span></div></div>'+
   '<div class="anatomy-step"><span class="anatomy-num">3</span><div><b>Exportar y reutilizar cada pieza</b><p>La capa mantiene las coordenadas del lienzo. Exportala como PNG o guardala en la biblioteca personal de este navegador para volver a agregarla a otros personajes sin buscar el archivo de nuevo.</p><label class="field" for="anatomyPieceType" style="margin-top:10px"><span>Clasificar la pieza que vas a guardar <b>(obligatorio)</b></span><select id="anatomyPieceType" class="select" style="width:100%;max-width:none" required><option value="" selected>Elegí qué pieza es…</option><option value="hair">Cabello / peinado</option><option value="eyes">Ojos / cejas</option><option value="face">Rostro / expresión</option><option value="body">Cuerpo / anatomía</option><option value="clothes">Ropa / uniforme</option><option value="accessories">Accesorios / joyas</option></select></label><div class="actions" style="margin-top:8px"><button id="anatomyExport" class="btn">↓ Exportar capa seleccionada</button><button id="anatomySavePiece" class="btn primary">Guardar capa en mi biblioteca</button><button id="anatomySaveProject" class="btn">Guardar proyecto JSON</button></div></div></div>'+
-  '<section class="library-hero"><strong>▦ Mi biblioteca personal de piezas</strong><p>Se guarda en el almacenamiento local de este navegador mediante IndexedDB. Las imágenes no se suben a GitHub ni a una nube; podés volver a agregarlas a otra composición en esta PC.</p><div class="library-actions"><span id="localPartsCount" class="tiny">Leyendo biblioteca local…</span><button type="button" id="localPartsReload" class="btn">Actualizar</button></div><div id="localPartsGrid" class="assetgrid"></div></section>'+
+  '<section class="library-hero"><strong>▦ Mi biblioteca personal de piezas</strong><p>Se guarda en el almacenamiento local de este navegador mediante IndexedDB. Las imágenes no se suben a GitHub ni a una nube; podés volver a agregarlas a otra composición en esta PC.</p><div class="library-actions"><span id="localPartsCount" class="tiny">Leyendo biblioteca local…</span><div class="actions"><button type="button" id="localPartsExport" class="btn">Exportar respaldo</button><button type="button" id="localPartsImport" class="btn">Importar respaldo</button><button type="button" id="localPartsReload" class="btn">Actualizar</button><input type="file" id="localPartsImportFile" accept="application/json,.json" hidden></div></div><div id="localPartsGrid" class="assetgrid"></div></section>'+
   '<div class="anatomy-tip"><b>Clave para una extracción limpia:</b> para separar una pieza del arte original, ocultá primero las guías y las capas generadas que tapen el dibujo. La guía anatómica sirve para estudiar la pose y proporciones; no sustituye las capas dibujadas originales ni garantiza que la IA reconstruya partes ocultas.</div>'+
   '<section class="ai-mask-panel"><div class="ai-mask-head"><strong>Selección sobre el lienzo central</strong><span id="anatomyMaskMode">'+(aiMaskMode?"Pincel activo":"Pincel apagado")+'</span></div><p>La pintura rosa es solo una superposición de selección: no se imprime en el PNG original ni en la pieza exportada.</p></section>';
  $("anatomyOpenLibrary").onclick=()=>{
@@ -537,6 +537,9 @@ function anatomyWorkspace(root){
  $("anatomySavePiece").onclick=saveSelectedLayerToLocalLibrary;
  $("anatomySaveProject").onclick=save;
  $("localPartsReload").onclick=()=>renderLocalParts();
+ $("localPartsExport").onclick=()=>exportLocalPartsBundle();
+ $("localPartsImport").onclick=()=> $("localPartsImportFile").click();
+ $("localPartsImportFile").onchange=async e=>{const file=e.target.files&&e.target.files[0];e.target.value="";if(file)await importLocalPartsBundle(file);};
  refreshMaskUi();
  renderLocalParts();
 }
@@ -584,6 +587,73 @@ function persistLocalPart(record){
   tx.onerror=()=>reject(tx.error||Error("No se pudo guardar la pieza."));
   tx.onabort=()=>reject(tx.error||Error("Se canceló el guardado de la pieza."));
  }));
+}
+function pngDataUrlToBlob(dataUrl){
+ const match=/^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl||""));
+ if(!match)throw Error("El respaldo contiene una imagen que no es PNG local.");
+ const binary=atob(match[1]);
+ if(binary.length>16*1024*1024)throw Error("Una pieza supera el límite de 16 MiB.");
+ const bytes=new Uint8Array(binary.length);
+ for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+ if(bytes.length<24||bytes[0]!==137||bytes[1]!==80||bytes[2]!==78||bytes[3]!==71)throw Error("El archivo no tiene una cabecera PNG válida.");
+ const width=(bytes[16]*0x1000000)+(bytes[17]<<16)+(bytes[18]<<8)+bytes[19];
+ const height=(bytes[20]*0x1000000)+(bytes[21]<<16)+(bytes[22]<<8)+bytes[23];
+ if(width!==W||height!==H)throw Error("Cada pieza debe conservar el lienzo completo de "+W+"×"+H+" px.");
+ return new Blob([bytes],{type:"image/png"});
+}
+async function exportLocalPartsBundle(){
+ try{
+  const parts=await readLocalParts();
+  if(!parts.length){toast("No hay piezas locales para exportar.");return;}
+  const entries=[];
+  for(const part of parts){
+   if(!(part.blob instanceof Blob)||part.blob.type!=="image/png")continue;
+   entries.push({
+    id:part.id,name:part.name,category:part.category,sourceCategory:part.sourceCategory,
+    character:part.character,sourceKind:part.sourceKind,sourceStatus:part.sourceStatus,
+    sourceAssetId:part.sourceAssetId||null,sourcePath:part.sourcePath||null,
+    sourceLicenseReview:part.sourceLicenseReview||"not-reviewed",
+    selectionMethod:part.selectionMethod||"imported_layer",maskStrokeCount:Number(part.maskStrokeCount)||0,
+    width:W,height:H,createdAt:part.createdAt||null,dataUrl:await blobToDataUrl(part.blob)
+   });
+  }
+  const bundle={schema:"kira-local-parts-bundle-v1",project:"KIRA Atelier",exportedAt:new Date().toISOString(),canvas:{width:W,height:H,coordinates:"full-canvas top-left"},reviewPolicy:"All imported pieces require visual review; export does not grant license or training permission.",parts:entries};
+  const date=new Date().toISOString().slice(0,10);
+  download(new Blob([JSON.stringify(bundle,null,2)],{type:"application/json"}),"kira-local-parts-"+date+".json");
+  toast("Respaldo exportado: "+entries.length+" piezas PNG con transparencia y coordenadas.");
+ }catch(error){toast("No se pudo exportar la biblioteca: "+String(error&&error.message||error));}
+}
+async function importLocalPartsBundle(file){
+ try{
+  if(file.size>256*1024*1024)throw Error("El respaldo supera el límite de 256 MiB.");
+  const bundle=JSON.parse(await file.text());
+  if(!bundle||bundle.schema!=="kira-local-parts-bundle-v1"||!Array.isArray(bundle.parts))throw Error("El archivo no es un respaldo de piezas KIRA válido.");
+  if(bundle.parts.length>1000)throw Error("El respaldo supera el límite de 1000 piezas.");
+  const allowed=new Set(["hair","eyes","face","body","clothes","accessories"]);
+  let imported=0;
+  for(const item of bundle.parts){
+   if(!item||!allowed.has(item.category)||!String(item.name||"").trim())continue;
+   const blob=pngDataUrlToBlob(item.dataUrl);
+   await persistLocalPart({
+    id:"imported-part-"+Date.now()+"-"+imported+"-"+Math.random().toString(36).slice(2,8),
+    name:String(item.name).trim().slice(0,100),category:item.category,
+    sourceCategory:String(item.sourceCategory||"anatomy").slice(0,80),
+    character:String(item.character||"Personaje").slice(0,80),
+    mimeType:"image/png",width:W,height:H,blob,createdAt:new Date().toISOString(),
+    sourceKind:String(item.sourceKind||"imported_bundle").slice(0,80),
+    sourceStatus:String(item.sourceStatus||"unreviewed").slice(0,80),
+    sourceAssetId:item.sourceAssetId?String(item.sourceAssetId).slice(0,120):null,
+    sourcePath:item.sourcePath?String(item.sourcePath).slice(0,300):null,
+    sourceLicenseReview:String(item.sourceLicenseReview||"not-reviewed").slice(0,80),
+    selectionMethod:String(item.selectionMethod||"imported_bundle").slice(0,80),
+    maskStrokeCount:Math.max(0,Math.min(300,Number(item.maskStrokeCount)||0)),
+    reviewStatus:"needs_visual_review"
+   });
+   imported++;
+  }
+  await renderLocalParts();
+  toast("Respaldo importado: "+imported+" piezas. Todas quedaron pendientes de revisión.");
+ }catch(error){toast("No se importó el respaldo: "+String(error&&error.message||error));}
 }
 function blobToDataUrl(blob){
  return new Promise((resolve,reject)=>{
