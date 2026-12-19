@@ -1,5 +1,35 @@
 # KIRA Atelier — Character Studio
 
+## Estado actual de la biblioteca offline — 19 de diciembre de 2026
+
+El banco integrado contiene **787 archivos PNG locales** clasificados en el índice:
+
+- **759 ilustraciones completas**: sirven como retratos base; no son capas semánticas.
+- **8 guías anatómicas**: material de referencia, no piezas listas para superponer.
+- **20 variaciones generadas**: también son retratos completos candidatos.
+- **1 pareja de registros con bytes idénticos**: se conserva y se identifica, no se borra.
+
+Las rutas de los 787 archivos se comprobaron dentro del repositorio. La biblioteca se pagina en grupos de 48, permite buscar y filtrar por clase y estado, y abre cada archivo desde una ruta local. El editor arranca en modo offline. Mientras ese modo está activo, el cargador común bloquea imágenes HTTP externas y los enlaces/servicios externos no se ejecutan. El servidor local de KIRA sigue siendo necesario para abrir los archivos; no se necesita Internet para navegar por el índice, componer, exportar o administrar la biblioteca personal.
+
+### Separación manual de piezas
+
+En **Anatomía**, elegí una ilustración base y usá el pincel rosa para marcar el interior de una región. El borrador celeste quita zonas de la selección y **Deshacer trazo** revierte la última pasada. Al crear la capa, KIRA recorta exclusivamente el retrato base: no mezcla accidentalmente otras capas que estén visibles. La salida conserva el lienzo completo de **768×1280 px**, el alfa y el origen superior izquierdo.
+
+Cada capa resultante mantiene el ID y la ruta de su imagen fuente cuando están disponibles, el método de selección y el número de trazos. Antes de guardarla hay que elegir si es cabello, ojos, rostro, cuerpo, ropa o accesorio. La pieza entra como **pendiente de revisión visual**; el nombre o la categoría no certifican su limpieza ni sus derechos.
+
+### Biblioteca personal: guardar, exportar y restaurar
+
+Las piezas extraídas se almacenan en **IndexedDB del navegador**. Para trasladarlas a otra PC o perfil del navegador, usá **Exportar respaldo**: genera un JSON con los PNG incluidos y sus metadatos de procedencia. En la otra instalación, abrí el editor, entrá en Anatomía y usá **Importar respaldo**.
+
+La importación es local y valida el formato PNG, el tamaño de lienzo 768×1280, el límite por archivo y el tamaño del respaldo. Las piezas importadas vuelven a quedar pendientes de revisión; importar un respaldo no concede licencia, derechos de redistribución ni permiso de entrenamiento.
+
+### Separación entre modo offline y generación
+
+El uso diario del editor, los PNG ya incluidos en el repositorio, la extracción manual, la biblioteca personal, la importación/exportación de respaldos y la exportación de proyectos funcionan localmente. La generación gratuita programada desde GitHub Actions y las ediciones que usan una API son flujos distintos: necesitan sus servicios externos y no forman parte del modo offline.
+
+**Estado de derechos:** los 787 registros mantienen sus permisos de licencia y entrenamiento sin verificar. No deben tratarse como recursos redistribuibles ni como material autorizado para entrenar. Una capa extraída tampoco hereda automáticamente permisos del archivo fuente.
+
+
 ## Recursos de Pibara en revisión
 
 - [Galería de anatomía: borradores y limitaciones](../../generated/character-assets/pibara/2026-10-20/run-39500149462/ANATOMY-GALLERY.md)
