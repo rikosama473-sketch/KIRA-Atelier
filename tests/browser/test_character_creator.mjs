@@ -104,7 +104,8 @@ try {
     });
   });
 
-  await page.goto(baseUrl + "/tools/avatar-maker/index.html", { waitUntil: "domcontentloaded" });
+  await page.goto(baseUrl + "/tools/avatar-maker/index.html", { waitUntil: "commit", timeout: 60000 });
+  await page.waitForLoadState("domcontentloaded", { timeout: 60000 }).catch(() => {});
   await page.waitForSelector("#nav [data-cat]");
   await page.waitForFunction(() => document.querySelector("#catTitle")?.textContent?.trim());
 
@@ -115,9 +116,34 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#layerList [data-layer]").length >= 2);
   assert.match(await page.locator("#toast").innerText(), /Superposición de prueba añadida/);
 
-  // A cutout must be classified before it enters the reusable local library.
+  // Manual extraction supports paint, eraser, undo, and aligned local PNG output.
   await page.locator('#nav [data-cat="anatomy"]').click();
   await page.waitForSelector("#anatomyPieceType");
+  await page.locator("#anatomyMaskToggle").click();
+  const maskBox = await page.locator("#maskOverlay").boundingBox();
+  assert.ok(maskBox && maskBox.width > 0 && maskBox.height > 0, "The selection overlay must cover the character canvas.");
+  const px = maskBox.x + maskBox.width * 0.34;
+  const py = maskBox.y + maskBox.height * 0.32;
+  await page.mouse.move(px, py);
+  await page.mouse.down();
+  await page.mouse.move(px + Math.max(8, maskBox.width * 0.06), py + Math.max(5, maskBox.height * 0.015), { steps: 4 });
+  await page.mouse.up();
+  await page.waitForFunction(() => /1 pintados/.test(document.querySelector("#anatomyMaskCount")?.textContent || ""));
+  await page.locator("#anatomyMaskErase").click();
+  await page.mouse.move(px, py);
+  await page.mouse.down();
+  await page.mouse.move(px + Math.max(8, maskBox.width * 0.06), py + Math.max(5, maskBox.height * 0.015), { steps: 4 });
+  await page.mouse.up();
+  await page.waitForFunction(() => /1 pintados · 1 borrados/.test(document.querySelector("#anatomyMaskCount")?.textContent || ""));
+  await page.locator("#anatomyMaskUndo").click();
+  await page.waitForFunction(() => /1 pintados · 0 borrados/.test(document.querySelector("#anatomyMaskCount")?.textContent || ""));
+  await page.locator("#anatomyCut").click();
+  await page.waitForFunction(() => [...document.querySelectorAll("#layerList [data-layer]")].some(el => /Pieza separada/.test(el.innerText)));
+  const extractedLayer = page.locator('#layerList [data-layer]').filter({ hasText: "Pieza separada" }).first();
+  await extractedLayer.click();
+  await page.waitForFunction(() => document.querySelector("#adjustBox")?.textContent?.includes("Pendiente de revisión"));
+
+  // A cutout must be classified before it enters the reusable local library.
   await page.locator("#anatomySavePiece").click();
   await page.waitForFunction(() => /Elegí el tipo de pieza/.test(document.querySelector("#toast")?.textContent || ""));
   await page.locator("#anatomyPieceType").selectOption("hair");
@@ -125,7 +151,7 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#localPartsGrid [data-local-part-add]").length === 1);
   const libraryCard = page.locator("#localPartsGrid article").first();
   assert.match(await libraryCard.innerText(), /Cabello/);
-  assert.match(await libraryCard.innerText(), /origen: test/);
+  assert.match(await libraryCard.innerText(), /origen: anatomy/);
   assert.match(await libraryCard.innerText(), /needs_visual_review|needs visual review|revisión visual/i);
 
   // Reuse the saved piece as a separate layer, then verify reversible project I/O.
@@ -143,7 +169,8 @@ try {
   const project = JSON.parse(await readFile(projectPath, "utf8"));
   assert.equal(project.app, "IMAGE Character Creator");
   assert.ok(Array.isArray(project.layers) && project.layers.length >= 2, "Constructor JSON stores independent layers; the base illustration is described separately");
-  assert.ok(project.layers.some((layer) => layer.category === "hair" && layer.sourceCategory === "test"));
+  assert.ok(project.layers.some((layer) => layer.kind === "manual_mask_layer" && layer.sourceAssetId && layer.selectionMethod === "manual_brush_mask"), "The extracted layer keeps its source ID and segmentation method.");
+  assert.ok(project.layers.some((layer) => layer.category === "hair" && layer.sourceCategory === "anatomy"), "The saved local library piece keeps its assigned layer category and original source type.");
 
   const beforeReload = await page.locator("#layerList [data-layer]").count();
   await page.locator("#jsonFile").setInputFiles(projectPath);
