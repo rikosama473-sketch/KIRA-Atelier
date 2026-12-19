@@ -250,7 +250,7 @@ try {
 
   // The 787-entry image bank must be filterable by real asset role and usable from local paths.
   await page.locator('#nav [data-cat="library"]').click();
-  await page.waitForFunction(() => /787 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
+  await page.waitForFunction(() => /796 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
   assert.match(await page.locator("#librarySummary").innerText(), /759/);
   assert.match(await page.locator("#librarySummary").innerText(), /8/);
   assert.match(await page.locator("#librarySummary").innerText(), /20/);
@@ -260,6 +260,12 @@ try {
   await page.waitForFunction(() => /8 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
   await page.locator("#libraryKind").selectOption("generated_candidate");
   await page.waitForFunction(() => /20 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
+  await page.locator("#libraryKind").selectOption("semantic_layer_candidate");
+  await page.waitForFunction(() => /9 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
+  assert.match(await page.locator("#libraryGrid").innerText(), /SegFormer|candidato/);
+  await page.locator("#libraryGrid [data-library-layer]").first().click();
+  await page.waitForFunction(() => [...document.querySelectorAll("#layerList [data-layer]")].some(el => /Cabello candidato/.test(el.innerText)));
+  assert.match(await page.locator("#toast").innerText(), /requiere revisión visual/);
   await page.locator("#libraryKind").selectOption("duplicates");
   await page.waitForFunction(() => /2 recursos/.test(document.querySelector("#libraryCount")?.textContent || ""));
   assert.match(await page.locator("#libraryGrid").innerText(), /Duplicado exacto/);
