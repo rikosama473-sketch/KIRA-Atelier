@@ -154,6 +154,22 @@ try {
   assert.match(await libraryCard.innerText(), /origen: anatomy/);
   assert.match(await libraryCard.innerText(), /needs_visual_review|needs visual review|revisión visual/i);
 
+  // Personal parts can be backed up and restored without any network service.
+  const partsBackupPromise = page.waitForEvent("download");
+  await page.locator("#localPartsExport").click();
+  const partsBackup = await partsBackupPromise;
+  const partsBackupPath = await partsBackup.path();
+  assert.ok(partsBackupPath, "The local parts backup should be downloadable.");
+  const partsBundle = JSON.parse(await readFile(partsBackupPath, "utf8"));
+  assert.equal(partsBundle.schema, "kira-local-parts-bundle-v1");
+  assert.equal(partsBundle.parts.length, 1);
+  assert.match(partsBundle.parts[0].dataUrl, /^data:image\\/png;base64,/);
+  assert.equal(partsBundle.parts[0].width, 768);
+  assert.equal(partsBundle.parts[0].height, 1280);
+  await page.locator("#localPartsImportFile").setInputFiles(partsBackupPath);
+  await page.waitForFunction(() => document.querySelectorAll("#localPartsGrid [data-local-part-add]").length === 2);
+  assert.match(await page.locator("#localPartsCount").innerText(), /2 piezas/);
+
   // Reuse the saved piece as a separate layer, then verify reversible project I/O.
   await libraryCard.locator("[data-local-part-add]").click();
   await page.waitForFunction(() => [...document.querySelectorAll("#layerList [data-layer]")].some((el) => /Prueba completa/.test(el.innerText)) &&
