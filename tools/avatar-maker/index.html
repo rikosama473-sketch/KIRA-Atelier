@@ -39,7 +39,7 @@
 .library-hero strong,.anatomy-hero strong{display:block;font-size:14px;color:#ffd1e5;margin-bottom:4px}
 .library-hero p,.anatomy-hero p{margin:0;color:#c2cde0;font-size:10px}
 .library-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.library-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}.library-summary>div{background:#10223b;border:1px solid #304765;border-radius:7px;padding:8px 4px;text-align:center}.library-summary b{display:block;font-size:15px;color:#ffd1e5}.library-summary small{display:block;font-size:8px;color:#b9c9df;line-height:1.3}.library-controls{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:7px}.library-controls .search,.library-controls .select{width:100%;max-width:none;min-width:0}.library-card{min-width:0;background:#10223b;border:1px solid #304765;border-radius:7px;padding:4px;text-align:left;overflow:hidden}
+.library-summary{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}.library-summary>div{background:#10223b;border:1px solid #304765;border-radius:7px;padding:8px 4px;text-align:center}.library-summary b{display:block;font-size:15px;color:#ffd1e5}.library-summary small{display:block;font-size:8px;color:#b9c9df;line-height:1.3}.library-controls{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);gap:7px}.library-controls .search,.library-controls .select{width:100%;max-width:none;min-width:0}.library-card{min-width:0;background:#10223b;border:1px solid #304765;border-radius:7px;padding:4px;text-align:left;overflow:hidden}
 .library-card:hover{border-color:#ff8cbd}
 .library-card img{width:100%;height:114px;display:block;object-fit:contain;object-position:center;background:#0a192d;border-radius:4px}
 .library-card b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px;margin:5px 1px 2px}
@@ -47,6 +47,7 @@
 .library-status{display:inline-block;border-radius:4px;background:#4a391f;border:1px solid #7c6237;color:#f4dca8;padding:2px 4px;font-size:7px;font-weight:800;margin:3px 0}
 .library-status.reviewed{background:#164239;border-color:#327866;color:#b8f3dd}
 .library-card-actions{display:flex;gap:4px;margin-top:5px}.library-card-actions .btn{flex:1;min-width:0;padding:5px 2px;font-size:8px;white-space:nowrap}
+.library-warning{white-space:normal!important;display:block!important;color:#f2dca4!important;line-height:1.35;margin-top:4px}
 .library-actions{display:flex;justify-content:space-between;gap:7px;align-items:center;flex-wrap:wrap}
 .anatomy-step{display:grid;grid-template-columns:28px minmax(0,1fr);gap:9px;border:1px solid #2e4563;background:#0e2038;border-radius:8px;padding:10px}
 .anatomy-num{display:grid;place-items:center;width:27px;height:27px;border-radius:7px;background:#f13e8b;font-weight:900;font-size:12px}
@@ -433,26 +434,43 @@ async function startLocalAnimeCutout(){
 }
 function assetUsageGroup(a){
  if(a&&a.usage_group)return a.usage_group;
+ if(a&&a.kind==="semantic_layer_candidate")return "semantic_layer_candidate";
  if(a&&a.kind==="anatomy_guide")return "anatomy_reference";
  if(a&&a.kind==="generated_full_illustration")return "generated_candidate";
  if(a&&a.kind==="full_illustration")return "source_illustration";
  return "unclassified";
 }
+function addLibrarySemanticLayer(id){
+ const candidate=(imageLibraryCache&&Array.isArray(imageLibraryCache.semantic_layers)?imageLibraryCache.semantic_layers:[]).find(a=>a.id===id);
+ if(!candidate){toast("No se encontró la capa candidata en el índice local.");return;}
+ if(!candidate.src||/^https?:/i.test(candidate.src)||!String(candidate.path||"").startsWith("generated/")){toast("La ruta de esta capa no es una ruta local segura.");return;}
+ const category=["hair","face","body","clothes","accessories","eyes"].includes(candidate.layer_category)?candidate.layer_category:"anatomy";
+ const layer={
+  id:"semantic-"+Date.now(),assetId:candidate.id,name:candidate.label,category,sourceCategory:candidate.role||"semantic_layer_candidate",
+  sourceAssetId:candidate.source_asset_id||null,sourcePath:candidate.source_path||null,sourceLicenseReview:candidate.license_review||"unreviewed",
+  selectionMethod:candidate.method||"automated_semantic_segmentation",group:null,src:candidate.src,kind:"candidate",
+  x:0,y:0,w:W,h:H,opacity:1,hue:0,visible:true,order:Math.max(-1,...state.layers.map(x=>Number.isFinite(x.order)?x.order:-1))+1,
+  status:"pending_visual_review",candidateWarning:candidate.warning||"",candidateManifest:candidate.manifest_path||null
+ };
+ state.layers.push(layer);state.selected=layer.id;state.category=category;state.pill="Todos";
+ renderNav();gallery();render();
+ toast("Capa candidata añadida. Procede de segmentación automática y requiere revisión visual.");
+}
 function libraryWorkspace(root){
  root.innerHTML=
-  '<div class="library-hero"><strong>▦ Biblioteca offline · 787 archivos locales</strong><p>Los PNG se cargan desde el repositorio local. Se clasifican por su función real: ilustraciones completas, guías anatómicas y variaciones generadas. No se inventan recortes de pelo, ojos o ropa a partir de una ilustración completa.</p></div>'+
+  '<div class="library-hero"><strong>▦ Biblioteca offline · 787 imágenes + 9 capas candidatas</strong><p>El índice principal conserva 787 PNG locales (759 ilustraciones completas, 8 guías y 20 retratos generados). Además, se integran por separado nueve recortes semánticos ya existentes: cinco cabellos y cuatro regiones de cabeza/cuerpo/rostro/ropa. Ninguno está aprobado automáticamente.</p></div>'+
   '<div id="librarySummary" class="library-summary">Clasificando los archivos locales…</div>'+
-  '<div class="library-controls"><input id="librarySearch" class="search" placeholder="Buscar nombre, archivo, etiqueta o procedencia…" aria-label="Buscar en biblioteca"><select id="libraryKind" class="select" aria-label="Clase de recurso"><option value="all">Todos los grupos</option><option value="source_illustration">Ilustraciones originales</option><option value="anatomy_reference">Guías anatómicas</option><option value="generated_candidate">Variantes generadas</option><option value="duplicates">Registros duplicados</option></select><select id="libraryReview" class="select" aria-label="Estado de revisión"><option value="all">Todos los estados</option><option value="visual">Revisión visual pendiente</option><option value="license">Licencia revisada</option><option value="training">Entrenamiento permitido</option></select></div>'+
+  '<div class="library-controls"><input id="librarySearch" class="search" placeholder="Buscar nombre, archivo, etiqueta o procedencia…" aria-label="Buscar en biblioteca"><select id="libraryKind" class="select" aria-label="Clase de recurso"><option value="all">Todos los recursos</option><option value="source_illustration">Ilustraciones originales</option><option value="anatomy_reference">Guías anatómicas</option><option value="generated_candidate">Variantes generadas</option><option value="semantic_layer_candidate">Capas extraídas candidatas</option><option value="duplicates">Registros duplicados</option></select><select id="libraryReview" class="select" aria-label="Estado de revisión"><option value="all">Todos los estados</option><option value="visual">Revisión visual pendiente</option><option value="license">Licencia revisada</option><option value="training">Entrenamiento permitido</option></select></div>'+
   '<div class="library-actions"><span id="libraryCount" class="tiny">Cargando biblioteca local…</span><button id="libraryReload" class="btn">Recargar índice local</button></div>'+
   '<div id="libraryGrid" class="library-grid"></div><div class="library-actions"><span id="libraryPage" class="tiny"></span><button id="libraryMore" class="btn primary">Cargar más imágenes</button></div>'+
-  '<div class="anatomy-tip"><b>Uso seguro:</b> las 759 ilustraciones originales y las 20 variantes generadas son retratos completos; las 8 guías anatómicas son referencias. Ninguna de las 787 imágenes es una pieza semántica independiente lista para superponer. Usá «Separar manualmente» para delimitar una pieza y guardarla en tu biblioteca local. Los 787 permisos de licencia y entrenamiento siguen sin verificar.</div>';
+  '<div class="anatomy-tip"><b>Uso seguro:</b> las 759 ilustraciones y 20 variantes siguen siendo retratos completos; las 8 guías son referencias. Las nueve capas semánticas son candidatos de segmentación con precisión anime no validada. Se pueden añadir al lienzo para probarlas, moverlas y corregirlas, pero todas requieren revisión visual. Los permisos de licencia y entrenamiento siguen sin verificar.</div>';
  const grid=$("libraryGrid"),search=$("librarySearch"),kind=$("libraryKind"),review=$("libraryReview");
  let allAssets=[],filtered=[],page=1;
  const pageSize=48;
  const renderCards=()=>{
   const q=search.value.trim().toLocaleLowerCase("es"),group=kind.value,mode=review.value;
   filtered=allAssets.filter(a=>{
-   const text=[a.label,a.path,a.origin_hint,(a.tags||[]).join(" "),a.pack,a.character_id].join(" ").toLocaleLowerCase("es");
+   const text=[a.label,a.path,a.origin_hint,a.warning,a.role,a.layer_category,a.method,(a.tags||[]).join(" "),a.pack,a.character_id].join(" ").toLocaleLowerCase("es");
    if(q&&!text.includes(q))return false;
    const usage=assetUsageGroup(a);
    if(group==="duplicates"&&!a.duplicate_group)return false;
@@ -465,10 +483,15 @@ function libraryWorkspace(root){
   const shown=filtered.slice(0,page*pageSize);
   grid.innerHTML=shown.map(a=>{
    const usage=assetUsageGroup(a);
-   const typeLabel=usage==="anatomy_reference"?"Guía anatómica":usage==="generated_candidate"?"Variación generada · retrato completo":usage==="source_illustration"?"Ilustración completa":"Recurso sin clasificar";
+   const layerCandidate=usage==="semantic_layer_candidate";
+   const typeLabel=layerCandidate?"Capa candidata · "+String(a.layer_category||a.role||"segmentación"):usage==="anatomy_reference"?"Guía anatómica":usage==="generated_candidate"?"Variación generada · retrato completo":usage==="source_illustration"?"Ilustración completa":"Recurso sin clasificar";
    const reviewLabel=a.visual_review==="needs_visual_identity_review"?"IDENTIDAD PENDIENTE":a.visual_review==="reviewed"?"REVISIÓN VISUAL":"VISUAL SIN REVISAR";
    const rightsLabel=["reviewed","approved","verified"].includes(String(a.license_review||"").toLowerCase())?"LICENCIA REVISADA":"DERECHOS SIN REVISAR";
    const dupeLabel=a.duplicate_group?'<small>Duplicado exacto · '+safe(a.duplicate_role||a.duplicate_group)+'</small>':"";
+   const warning=layerCandidate?'<small class="library-warning">⚠ '+safe(a.warning||"La calidad de la segmentación no está validada.")+'</small>':"";
+   if(layerCandidate){
+    return '<article class="library-card"><img loading="lazy" alt="'+safe(a.label)+'" src="'+safe(url(a.src))+'"><b>'+safe(a.label)+'</b><small>'+safe(typeLabel)+'</small><small>'+safe(a.path)+'</small><span class="library-status">'+safe(reviewLabel)+'</span><span class="library-status">'+safe(rightsLabel)+'</span>'+warning+'<div class="library-card-actions"><button type="button" class="btn primary" data-library-layer="'+safe(a.id)+'">Agregar capa candidata</button></div></article>';
+   }
    const mainAction=usage==="anatomy_reference"?"Abrir referencia":"Usar como retrato";
    return '<article class="library-card"><img loading="lazy" alt="'+safe(a.label)+'" src="'+safe(url(a.src))+'"><b>'+safe(a.label)+'</b><small>'+safe(typeLabel)+'</small><small>'+safe(a.path)+'</small><span class="library-status">'+safe(reviewLabel)+'</span><span class="library-status">'+safe(rightsLabel)+'</span>'+dupeLabel+'<div class="library-card-actions"><button type="button" class="btn" data-library-base="'+safe(a.id)+'">'+mainAction+'</button><button type="button" class="btn primary" data-library-extract="'+safe(a.id)+'">Separar manualmente</button></div></article>';
   }).join("");
@@ -477,21 +500,26 @@ function libraryWorkspace(root){
   $("libraryMore").classList.toggle("hidden",shown.length>=filtered.length);
   grid.querySelectorAll("[data-library-base]").forEach(b=>b.onclick=()=>useLibraryAsset(b.dataset.libraryBase,"library"));
   grid.querySelectorAll("[data-library-extract]").forEach(b=>b.onclick=()=>openLibraryAssetForExtraction(b.dataset.libraryExtract));
+  grid.querySelectorAll("[data-library-layer]").forEach(b=>b.onclick=()=>addLibrarySemanticLayer(b.dataset.libraryLayer));
  };
  const load=async()=>{
-  grid.innerHTML='<div class="plain">Leyendo únicamente el índice del repositorio local…</div>';
+  grid.innerHTML='<div class="plain">Leyendo únicamente el índice y las rutas locales…</div>';
   try{
    const data=await loadImageLibrary();
-   if(data.assets.some(a=>/^https?:/i.test(String(a.src||""))||/^https?:/i.test(String(a.path||""))))throw Error("El índice contiene una ruta externa; se bloqueó para mantener la biblioteca offline.");
-   allAssets=data.assets;
-   const counts={source_illustration:0,anatomy_reference:0,generated_candidate:0};
+   const baseAssets=Array.isArray(data.assets)?data.assets:[];
+   const semanticLayers=Array.isArray(data.semantic_layers)?data.semantic_layers:[];
+   const candidateRows=baseAssets.concat(semanticLayers);
+   if(candidateRows.some(a=>/^https?:/i.test(String(a.src||""))||/^https?:/i.test(String(a.path||""))))throw Error("El índice contiene una ruta externa; se bloqueó para mantener la biblioteca offline.");
+   allAssets=candidateRows;
+   const counts={source_illustration:0,anatomy_reference:0,generated_candidate:0,semantic_layer_candidate:0};
    for(const asset of allAssets){const group=assetUsageGroup(asset);if(Object.hasOwn(counts,group))counts[group]++;}
-   $("librarySummary").innerHTML='<div><b>'+allAssets.length+'</b><small>PNG locales</small></div><div><b>'+counts.source_illustration+'</b><small>Ilustraciones completas</small></div><div><b>'+counts.anatomy_reference+'</b><small>Guías anatómicas</small></div><div><b>'+counts.generated_candidate+'</b><small>Variantes generadas</small></div><div><b>'+allAssets.filter(a=>a.duplicate_group).length+'</b><small>Registros duplicados</small></div>';
+   $("librarySummary").innerHTML='<div><b>'+baseAssets.length+'</b><small>PNG indexados</small></div><div><b>'+counts.source_illustration+'</b><small>Ilustraciones completas</small></div><div><b>'+counts.anatomy_reference+'</b><small>Guías anatómicas</small></div><div><b>'+counts.generated_candidate+'</b><small>Retratos generados</small></div><div><b>'+counts.semantic_layer_candidate+'</b><small>Capas candidatas</small></div><div><b>'+baseAssets.filter(a=>a.duplicate_group).length+'</b><small>Registros duplicados</small></div>';
    kind.querySelector('[value="all"]').textContent="Todos · "+allAssets.length;
    kind.querySelector('[value="source_illustration"]').textContent="Ilustraciones · "+counts.source_illustration;
    kind.querySelector('[value="anatomy_reference"]').textContent="Guías · "+counts.anatomy_reference;
    kind.querySelector('[value="generated_candidate"]').textContent="Generadas · "+counts.generated_candidate;
-   kind.querySelector('[value="duplicates"]').textContent="Duplicados · "+allAssets.filter(a=>a.duplicate_group).length;
+   kind.querySelector('[value="semantic_layer_candidate"]').textContent="Capas · "+counts.semantic_layer_candidate;
+   kind.querySelector('[value="duplicates"]').textContent="Duplicados · "+baseAssets.filter(a=>a.duplicate_group).length;
    renderCards();
   }catch(e){grid.innerHTML='<div class="plain">No se pudo cargar el índice local: '+safe(e.message||e)+'</div>';$("libraryCount").textContent=String(e.message||e);}
  };
